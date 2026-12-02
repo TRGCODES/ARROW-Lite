@@ -1,10 +1,65 @@
-# ARROW Lite — IoT + AI Rescue Rover
+<div align="center">
 
-**ARROW Lite** is a low-cost search-and-rescue rover. It drives into places that are unsafe for people, streams live video, finds people with AI, checks gas levels and battery, and can drive by itself or return home.
+# ARROW Lite
 
-Built with two ESP32 boards, a laptop ground station, a web dashboard and a phone app.
+**IoT + AI search-and-rescue rover**
+
+Drives into unsafe places, streams live video, finds people with AI, checks gas and battery, and can drive itself or return home.
+
+![ESP32](https://img.shields.io/badge/ESP32-Arduino-00979D?logo=arduino&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)
+![YOLOv8](https://img.shields.io/badge/AI-YOLOv8%20%2B%20ByteTrack-purple)
+![Firebase](https://img.shields.io/badge/Firebase-Realtime%20DB-FFCA28?logo=firebase&logoColor=black)
+![License](https://img.shields.io/badge/license-MIT-green)
+
+[**Setup guide**](docs/SETUP.md) · [**User guide**](docs/USER_GUIDE.md) · [**Hardware build**](docs/HARDWARE.md) · [**Wiring**](#wiring)
 
 ![Dashboard](docs/images/dashboard.png)
+
+</div>
+
+---
+
+## In 30 seconds
+
+| You need | You get |
+|---|---|
+| ESP32 + ESP32-CAM + TB6612 + 4 TT motors + 3 sonars + GPS + INA219 + MQ-6 | A rover you drive from a laptop or phone |
+| A laptop with Python | Live video with person detection, map, gas and battery |
+| A free Firebase project | Control and data even when the direct Wi-Fi link drops |
+
+## Get started
+
+```text
+1. Build      → docs/HARDWARE.md     (wire one block at a time, test each)
+2. Firebase   → docs/SETUP.md §2     (create a Realtime Database, paste the rules)
+3. Configure  → python tools/configure.py   (writes your private Wi-Fi + Firebase files)
+4. Flash      → firmware/arrow_rover and firmware/arrow_cam in Arduino IDE
+5. Run        → Windows: install.bat then ARROW.vbs   ·   macOS/Linux: ./ground_station/start.sh
+6. Drive      → http://localhost:8100   (phone: http://localhost:8100/phone)
+```
+
+## Documentation
+
+| Guide | Read it when you want to |
+|---|---|
+| [SETUP.md](docs/SETUP.md) | Install the software, create Firebase, flash the boards |
+| [HARDWARE.md](docs/HARDWARE.md) | Build and wire the rover step by step |
+| [USER_GUIDE.md](docs/USER_GUIDE.md) | Drive, use the modes, dashboard and phone app |
+| [firmware/README.md](firmware/README.md) | Find your way around the ESP32 code |
+| [ground_station/README.md](ground_station/README.md) | Find your way around the laptop code |
+
+---
+
+## Controls
+
+| Key | Action |
+|---|---|
+| `W` `A` `S` `D` / arrows | Drive |
+| `Shift` | Boost |
+| `Space` | **E-STOP** |
+
+Modes: **MANUAL** (you drive) · **AUTO** (explores and avoids) · **RETURN** (drives back home). More in the [User guide](docs/USER_GUIDE.md).
 
 ---
 
@@ -138,30 +193,21 @@ ARROW-Lite/
 ├── ground_station/
 │   ├── arrow_server.py     Dashboard server (port 8100)
 │   ├── arrow_person_detect.py   YOLOv8 + ByteTrack detector (port 8101)
-│   ├── ARROW.vbs           Windows one-click start
-│   ├── Stop ARROW.bat      Windows stop
+│   ├── install.bat         Windows: install Python packages
+│   ├── ARROW.vbs           Windows: start
+│   ├── Stop ARROW.bat      Windows: stop
+│   ├── start.sh            macOS / Linux: start
 │   └── web/                Dashboard (index.html) and phone app (app.html)
 ├── firebase/
 │   └── database.rules.json
 ├── hardware/chassis/       3D-print STL files
+├── tools/configure.py      Creates your private config files
 └── docs/
-    ├── SETUP.md            Full setup guide
+    ├── SETUP.md            Software setup
+    ├── HARDWARE.md         Build and wiring
+    ├── USER_GUIDE.md       How to use it
     └── images/
 ```
-
----
-
-## Quick start
-
-Full step-by-step guide: **[docs/SETUP.md](docs/SETUP.md)**
-
-1. Create a Firebase Realtime Database and paste the rules from `firebase/database.rules.json`.
-2. Copy `secrets_example.h` → `secrets.h` in both firmware folders and fill in Wi-Fi + Firebase host.
-3. Copy `ground_station/web/firebase-config.example.js` → `firebase-config.js` and paste your Firebase web config.
-4. Flash `firmware/arrow_rover` (ESP32 Dev Module) and `firmware/arrow_cam` (AI Thinker ESP32-CAM).
-5. `pip install -r ground_station/requirements.txt`
-6. `python ground_station/arrow_server.py` → open **http://localhost:8100**
-7. Phone app: open **http://localhost:8100/phone** and scan the QR code (phone on the same Wi-Fi).
 
 ---
 
@@ -173,7 +219,7 @@ Open-top 4WD base in two halves plus small parts (motor mounts, antenna tray). P
 
 ---
 
-## Limitations
+## Known limitations
 
 - GPS needs open sky; indoors it stays on "searching" and RETURN is not available.
 - Person detection runs on the laptop, so the camera must be on the same network.
@@ -192,6 +238,10 @@ RV University — B.Tech CSE, Internet of Things project
 | Sai Aarav N Shetty | 1RUA25CSE0406 |
 
 **Guide:** Prof. Shilpa A Hiremath
+
+## Contributing
+
+Found a bug? Open an [issue](../../issues/new/choose). Pull requests are welcome.
 
 ## License
 

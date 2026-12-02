@@ -84,6 +84,9 @@ The database uses these paths:
 
 ### 2.4 Register the web app (for the dashboard)
 
+> **Shortcut:** after step 2 below, run `python tools/configure.py`. It asks for your Wi-Fi and the Firebase block and writes all three private files (`secrets.h` × 2 and `firebase-config.js`). Then go to [section 3](#3-rover-firmware) and start at its step 3.
+
+
 1. Project overview → click the **`</>` (Web)** icon → give it a nickname → **Register app**. Hosting is not needed.
 2. Firebase shows a `firebaseConfig = { ... }` block. Keep this page open.
 3. In the repo, copy:
@@ -148,6 +151,9 @@ The camera stream is at `http://<camera-ip>:81/stream`.
 
 ### 5.1 Install Python packages
 
+**Windows:** double-click `ground_station/install.bat`.
+
+**Any OS:**
 ```bash
 cd ground_station
 pip install -r requirements.txt
@@ -158,6 +164,8 @@ The first AI run downloads the YOLOv8s model (`yolov8s.pt`, about 22 MB) automat
 ### 5.2 Start
 
 **Windows:** double-click `ground_station/ARROW.vbs`. It starts the server in the background and opens the dashboard and the phone QR page. Stop it with `Stop ARROW.bat`.
+
+**macOS / Linux:** `./ground_station/start.sh`
 
 **Any OS:**
 ```bash

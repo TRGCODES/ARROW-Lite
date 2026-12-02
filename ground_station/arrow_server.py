@@ -536,7 +536,7 @@ def shutdown():
         SERVER.shutdown()
 
 
-# Start the server and open the dashboard in the browser
+# Start the server (the browser is opened by ARROW.vbs or by you)
 def main():
     global SERVER
     try:
