@@ -26,7 +26,7 @@ Follow these steps in order. Total time: about 1 hour.
 | Google account | — | For Firebase (free Spark plan is enough) |
 | USB driver | CP210x or CH340 | Needed if the ESP32 does not show up as a COM port |
 
-No other Arduino libraries are needed. Wi-Fi, WebServer, mDNS, OTA and the camera driver come with the ESP32 board package.
+Tested with Arduino IDE 2.3.10. No other Arduino libraries are needed. Wi-Fi, WebServer, mDNS, OTA and the camera driver come with the ESP32 board package.
 
 ### Hardware
 
@@ -118,6 +118,7 @@ The database uses these paths:
    | Port | Your ESP32 COM port |
 
 5. **Turn the battery and power bank OFF**, plug in USB, click **Upload**.
+   The sketch uses about 1.21 MB, so the default 1.2 MB partition is too tight (92 %); use Huge APP.
 6. Open Serial Monitor at **115200 baud**. You should see the Wi-Fi connect and the IP address.
 
 Useful Serial Monitor keys: `g` prints sensors and battery, `W` opens Wi-Fi setup.
@@ -133,7 +134,7 @@ Useful Serial Monitor keys: `g` prints sensors and battery, `W` opens Wi-Fi setu
    | Setting | Value |
    |---|---|
    | Board | AI Thinker ESP32-CAM |
-   | Partition Scheme | Regular 4MB with spiffs |
+   | Partition Scheme | Minimal SPIFFS (1.9MB APP with OTA/128KB SPIFFS) |
    | Port | Programmer COM port |
 
 4. Upload. On a plain programmer, hold IO0 to GND while pressing reset to enter flash mode, then remove it and reset after upload.
@@ -180,6 +181,7 @@ If the phone says *site can't be reached*: allow Python through Windows Firewall
 |---|---|
 | Firebase URL for Python | Set env var `ARROW_FIREBASE_URL`, otherwise it is read from `web/firebase-config.js` |
 | Faster AI on a weak laptop | `python arrow_person_detect.py --model yolov8n.pt` |
+| 2–3× faster AI on Intel laptops | `pip install openvino` (model is converted once on first run) |
 
 ---
 

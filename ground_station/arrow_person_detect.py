@@ -512,7 +512,7 @@ def main():
             time.sleep(5)
     stream_url = f"http://{cam_ip}:81/stream"
     print(f"[setup] camera {cam_ip}  model {args.model}  conf {args.conf}  imgsz {args.imgsz}")
-    print("[setup] loading model (first run downloads ~6 MB)…")
+    print("[setup] loading model (first run downloads it once)…")
     model = YOLO(args.model)
     try:
         import openvino  # noqa: F401
