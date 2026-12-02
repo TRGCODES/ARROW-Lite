@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#070b16">
+  <title>ARROW • Mission Control v17</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Chakra+Petch:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+  <link rel="stylesheet" href="./vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="bm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3ddbd9"/><stop offset="1" stop-color="#5b8def"/></linearGradient></defs><path d="M20 3 37 35H27l-7-14-7 14H3Z" fill="none" stroke="url(#bm)" stroke-width="2.6" stroke-linejoin="round"/><path d="M20 21v14" stroke="url(#bm)" stroke-width="2.6"/></svg>
+      <div><div class="brand-name">ARROW</div><div class="brand-sub">Rescue rover · mission control</div></div>
+    </div>
+    <div class="chips" role="list" aria-label="System status">
+      <div class="chip big" role="listitem" id="chipRover" title="What the ESP32 reports about itself"><i></i><span>Rover</span><b>—</b></div>
+      <div class="chip big" role="listitem" id="chipBatt" title="Battery voltage from the INA219"><i></i><span>Battery</span><b>—</b></div>
+      <div class="chip big" role="listitem" id="chipLink" title="Direct link: WebSocket straight to the rover over your Wi-Fi. Every command is acknowledged."><i></i><span>Direct link</span><b>—</b></div>
+      <div class="chip" role="listitem" id="connectionPill" title="Cloud link: Firebase, over the internet. Optional backup — with weak or no internet everything runs on the direct link."><i></i><span>Cloud</span><b id="connectionText">LOADING</b></div>
+      <div class="chip" role="listitem" id="chipGps" title="NEO-6M GPS"><i></i><span>GPS</span><b>—</b></div>
+      <div class="chip" role="listitem" id="chipGas" title="MQ-6 gas sensor"><i></i><span>Gas</span><b>—</b></div>
+      <div class="chip" role="listitem" id="chipAi" title="Person detection running on this laptop"><i></i><span>AI</span><b>—</b></div>
+      <div class="chip" role="listitem" id="chipPad" title="Game controller (plug in and press a button)"><i></i><span>Pad</span><b>—</b></div>
+    </div>
+    <div class="clock" title="Local time · time since this page opened"><b id="clock">--:--:--</b><small id="missionTime">T+00:00</small></div>
+    <button class="estop" id="emergencyButton" type="button" title="Emergency stop: Space bar, or B on a game controller"><span class="estop-ring"></span><span><b>E-STOP</b><small>Space bar</small></span></button>
+  </header>
+
+  <div class="alerts">
+    <div class="banner bad" id="erBanner" hidden><b id="erTitle">Emergency return</b><span id="erText">The rover is driving home on its own.</span><button type="button" class="btn small" id="erTakeBtn">Take control</button></div>
+    <div class="banner warn" id="tabBanner" hidden><b>Standby: ARROW is open in another tab</b><span>Only one tab drives, so two tabs never fight over the rover. <button type="button" class="btn small" id="takeControlBtn">Drive from this tab</button></span></div>
+    <div class="banner warn" id="lockBanner" hidden><b>Another dashboard is driving</b><span>Movement from here is ignored. E-STOP still works.</span></div>
+    <div class="banner bad" id="telemAlert" hidden><b id="telemAlertTitle">Alert</b><span id="telemAlertText"></span></div>
+    <div class="banner warn" id="usbAlert" hidden><b>Motor pack off</b><span>The INA219 sees no motor battery (motor switch OFF), so the wheels won't turn. Switch the motor pack on to drive. Never plug the laptop's USB into the ESP32 while the electronics switch (power bank) is ON.</span></div>
+    <div class="banner warn" id="bootAlert" hidden><b>Rover rebooted: brownout</b><span>The supply dipped below what the ESP32 needs. Charge the battery above 7.4 V and check the 5 V wire to the ESP32.</span></div>
+  </div>
+
+  <main class="deck">
+    <section class="col pilot" aria-label="Pilot">
+      <div class="col-head"><h1>Pilot</h1><p>Drive, watch, avoid. Hold to move, let go to stop.</p></div>
+      <div class="pilot-grid">
+
+        <section class="panel camera" aria-label="Camera">
+          <header class="ph"><h2>Camera</h2>
+            <div class="ph-right"><span class="tag" id="aiBadge">AI OFF</span><span class="tag" id="camBadge">SEARCHING</span><button class="btn ghost small" id="saverBtn" type="button" title="Turns the camera, flash and AI off and keeps them off, to save battery">POWER SAVER</button><button class="btn small" id="camToggle" type="button" disabled>CAMERA ON</button></div>
+          </header>
+          <div class="cam-frame" id="camFrame">
+            <img id="camImg" alt="Live camera stream">
+            <div class="cam-placeholder" id="camPlaceholder"><b id="camPhTitle">Camera off</b><span id="camPhText">Press CAMERA ON. The camera and AI sleep while nobody is watching, to stay cool.</span></div>
+            <div class="hud-overlay" aria-hidden="true">
+              <i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i>
+              <div class="reticle"></div>
+              <div class="hud-top"><span id="hudMode">MANUAL</span><span id="hudLink">LINK —</span><span id="hudBatt">BATT —</span></div>
+              <div class="hud-bottom"><span id="hudFront">FRONT —</span><span id="hudDuty">L 0 · R 0</span><span id="hudGps">GPS —</span></div>
+            </div>
+            <div class="cam-overlay banner bad" id="obstacleBanner" hidden><b>Forward blocked</b><span id="obstacleText">Obstacle ahead.</span></div>
+            <div class="cam-overlay hold banner warn" id="holdBanner" hidden><b>Holding</b><span>Commands paused over 0.9 s. Wheels stopped, still armed.</span></div>
+          </div>
+          <div class="cam-meta">
+            <span>FPS <b id="camFps">—</b></span><span>People <b id="aiPeople">—</b></span><span>Sensor <b id="camSensor">—</b></span>
+            <span>Address <b id="camAddr">—</b></span><span>Report <b id="camSeen">—</b></span>
+          </div>
+          <details class="cam-more">
+            <summary>Camera settings</summary>
+            <div class="cam-controls">
+              <label class="ctl"><span>View</span><select id="camView"><option value="ai" selected>AI · people boxes</option><option value="direct">Direct camera</option></select></label>
+              <label class="ctl"><span>Flash <b id="flashValue">OFF</b></span><input type="range" id="flashSlider" min="0" max="60" step="5" value="0" disabled></label>
+              <div class="ctl light-ctl">
+                <label class="check"><input type="checkbox" id="autoFlash" checked> Auto flash from the light sensor</label>
+                <span class="note" id="lightCalNote">Calibrate once: point the sensor at normal light → BRIGHT, cover it with your hand → DARK.</span>
+                <div class="row-between wrap"><button class="btn ghost small" id="calBright" type="button">Bright</button><button class="btn ghost small" id="calDark" type="button">Dark</button><button class="btn ghost small" id="calReset" type="button">Reset</button></div>
+              </div>
+              <label class="ctl"><span>Brightness</span><select id="camBright" disabled><option value="-1">Darker</option><option value="0">Normal</option><option value="1" selected>Bright</option><option value="2">Brightest</option></select></label>
+              <label class="ctl"><span>Resolution</span><select id="camRes" disabled><option value="5">320×240 · fastest</option><option value="6">400×296</option><option value="8" selected>640×480 · best</option><option value="9">800×600</option><option value="10">1024×768</option></select></label>
+            </div>
+            <div class="cam-foot">
+              <label class="check"><input type="checkbox" id="autoCam"> Start camera and AI when this page opens</label>
+              <details class="override"><summary>Camera address</summary>
+                <div class="override-row"><input id="camIpInput" placeholder="automatic (from Firebase)" inputmode="decimal"><button class="btn ghost" id="camIpSave" type="button">Save</button></div>
+              </details>
+            </div>
+          </details>
+        </section>
+
+        <section class="panel drive" aria-label="Drive">
+          <header class="ph"><h2>Drive</h2><span class="tag" id="modeValue">MANUAL</span></header>
+          <div class="modes" role="group" aria-label="Mode">
+            <button class="mode-btn active" id="manualButton" type="button"><b>Manual</b><small>you drive</small></button>
+            <button class="mode-btn" id="autoButton" type="button"><b>Auto</b><small>explore + avoid</small></button>
+            <button class="mode-btn" id="returnButton" type="button"><b>Return</b><small>go back home</small></button>
+          </div>
+          <div class="drive-state">
+            <div><small>Command</small><b id="directionText">STOP</b></div>
+            <div class="rt"><small>Round trip</small><b id="latencyValue">— ms</b></div>
+          </div>
+          <p class="hint" id="inputHint">Connecting…</p>
+
+          <div class="drive-box">
+            <div class="row-between">
+              <span class="label" id="controlSourceLabel">JOYSTICK</span>
+              <div class="seg"><button class="seg-btn active" id="phoneModeBtn" type="button">Touch</button><button class="seg-btn" id="laptopModeBtn" type="button">Keys</button></div>
+            </div>
+            <div class="joystick-wrap" id="joystickWrap" aria-label="Joystick">
+              <div class="joystick-base" id="joystickBase"><div class="joy-rings"></div><div class="joy-cross"></div><div class="joystick-stick" id="joystickStick"></div></div>
+            </div>
+            <div class="keyboard-panel" id="keyboardPad">
+              <div class="keypad"><div></div><button class="key" data-key="w" type="button">W<small>▲</small></button><div></div><button class="key" data-key="a" type="button">A<small>◀</small></button><button class="key" data-key="s" type="button">S<small>▼</small></button><button class="key" data-key="d" type="button">D<small>▶</small></button></div>
+              <p>W A S D or arrow keys · hold Shift for full speed · Space = E-STOP</p>
+            </div>
+            <div class="speed-row"><span class="label">Max speed</span><input type="range" id="speedSlider" min="10" max="100" step="5" value="70" aria-label="Maximum speed"><strong id="speedValue">70%</strong></div>
+            <label class="toggle" title="Forward motion is refused while something is closer than 20 cm in front. Switch off only to push up close to an object."><input type="checkbox" id="guardToggle" checked><span></span>Obstacle guard <small>blocks forward under 20 cm</small></label>
+            <div class="head-ctl" aria-label="Headlights">
+              <div class="row-between">
+                <span class="label">Headlights <b id="headState">OFF</b></span>
+                <div class="seg" role="group" aria-label="Headlight mode"><button class="seg-btn" id="headOff" type="button">Off</button><button class="seg-btn" id="headOn" type="button">On</button><button class="seg-btn active" id="headAuto" type="button">Auto</button></div>
+              </div>
+              <div class="speed-row"><span class="label">Brightness</span><input type="range" id="headSlider" min="10" max="100" step="10" value="70" aria-label="Headlight brightness"><strong id="headValue">70%</strong></div>
+              <p class="hint" id="headNote">Auto: on when the light sensor reads dark.</p>
+            </div>
+            <div class="wheels" aria-label="Motor output reported by the rover">
+              <div class="wheel"><small>Left</small><div class="wbar"><i id="dutyLBar"></i></div><b id="dutyL">0%</b></div>
+              <div class="wheel"><small>Right</small><div class="wbar"><i id="dutyRBar"></i></div><b id="dutyR">0%</b></div>
+            </div>
+            <details class="drive-more">
+              <summary>Stick values · drive self-test</summary>
+              <div class="readout">
+                <div><small>Throttle</small><b id="yValue">0.00</b></div><div><small>Steer</small><b id="xValue">0.00</b></div>
+                <div><small>Left cmd</small><b id="leftMotor">0%</b></div><div><small>Right cmd</small><b id="rightMotor">0%</b></div>
+              </div>
+              <div class="selftest">
+                <div class="row-between"><span class="label">Self-test</span><button class="btn small" id="driveTestBtn" type="button">RUN DRIVE TEST</button></div>
+                <div class="confirm" id="driveTestConfirm" hidden>
+                  <p><b>Wheels off the ground?</b> The rover drives forward at the max speed above for
+                    <select id="driveTestSecs" aria-label="Test length"><option value="5">5 s</option><option value="10" selected>10 s</option><option value="20">20 s</option></select>, then reports whether it kept going. Space stops it.</p>
+                  <div class="row-between"><button class="btn ghost small" id="driveTestCancel" type="button">Cancel</button><button class="btn small" id="driveTestGo" type="button">Wheels are up · start</button></div>
+                </div>
+                <div class="test-result" id="driveTestResult" hidden></div>
+              </div>
+            </details>
+          </div>
+        </section>
+
+        <section class="panel radar-panel" aria-label="Proximity">
+          <header class="ph"><h2>Proximity</h2><span class="tag" id="distAge">—</span></header>
+          <div class="radar-body">
+            <canvas id="radar" height="210" aria-label="Sonar radar"></canvas>
+            <div class="tiles three">
+              <div class="tile" id="distLeft"><span>Left</span><b>—</b><div class="bar"><i></i></div><small>—</small></div>
+              <div class="tile" id="distFront"><span>Front</span><b>—</b><div class="bar"><i></i></div><small>—</small></div>
+              <div class="tile" id="distRight"><span>Right</span><b>—</b><div class="bar"><i></i></div><small>—</small></div>
+            </div>
+          </div>
+          <p class="note">Red ring = 20 cm stop zone. Q = share of pings that got an answer.</p>
+        </section>
+      </div>
+    </section>
+
+    <section class="col monitor" aria-label="Mission status">
+      <div class="col-head"><h1>Mission status</h1><p>Power, hazards, position, finds and the link.</p></div>
+
+      <section class="panel power-panel" aria-label="Power">
+        <header class="ph"><h2>Power</h2><span class="tag" id="telemAge">—</span></header>
+        <div class="power">
+          <svg class="ring" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="50" class="ring-bg"/><circle cx="60" cy="60" r="50" class="ring-fg" id="battRing"/></svg>
+          <div class="ring-text"><b id="battPct">—</b><small id="battVolts">— V</small></div>
+          <div class="power-kv">
+            <div><small>Current</small><b id="battAmps">—</b></div>
+            <div><small>Power</small><b id="battWatts">—</b></div>
+            <div><small>Per cell (2S)</small><b id="battCell">—</b></div>
+          </div>
+        </div>
+        <canvas class="spark" id="battChart" height="52" aria-label="Battery voltage, last 10 minutes"></canvas>
+        <p class="note">Full 8.4 V · charge at 7.0 V resting · below 6.3 V the motors are limited, at 6.0 V it stops. REST = the voltage with the motors off (surges no longer count). <b>Never</b> switch the battery on while USB is plugged into a computer.</p>
+        <div class="tiles" hidden><div class="tile" id="tBatt"><span>Battery</span><b>—</b><div class="bar"><i></i></div><small>—</small></div></div>
+      </section>
+
+      <section class="panel env-panel" aria-label="Environment">
+        <header class="ph"><h2>Hazards &amp; position</h2></header>
+        <div class="tiles env-tiles">
+          <div class="tile" id="tHaz" title="0–100. Combines how far the gas level is above clean air with how fast it is rising."><span>Hazard score</span><b>—</b><div class="bar"><i></i></div><small>—</small></div>
+          <div class="tile" id="tGas"><span>Gas (MQ-6)</span><b>—</b><div class="bar"><i></i></div><small>—</small></div>
+          <div class="tile" id="tGps"><span>GPS</span><b>—</b><div class="bar"><i></i></div><small>—</small></div>
+          <div class="tile light-tile" id="tLight" title="LDR light sensor on G39. Auto flash turns the camera LED on when it is dark."><span>Light</span><b>—</b><div class="bar"><i></i></div><small>—</small></div>
+        </div>
+        <div class="map-box">
+          <div class="live-map" id="liveMap" aria-label="Live rover map"></div>
+          <canvas class="trail" id="trailMap" height="150" aria-label="GPS trail" hidden></canvas>
+          <div class="map-wait" id="mapWait">Waiting for the first GPS fix…</div>
+        </div>
+        <div class="map-ctl">
+          <button class="btn ghost small on" id="mapFollow" type="button" aria-pressed="true" title="Keep the rover in the middle of the map">Follow</button>
+          <button class="btn ghost small" id="mapHomeBtn" type="button">Home</button>
+          <button class="btn ghost small" id="mapFit" type="button" title="Show the whole trail, home and every person found">Fit all</button>
+          <div class="seg" role="group" aria-label="Map style"><button class="seg-btn active" id="mapSat" type="button">Satellite</button><button class="seg-btn" id="mapStreet" type="button">Streets</button></div>
+          <button class="btn ghost small" id="mapClear" type="button" title="Start a fresh trail">Clear trail</button>
+        </div>
+        <div class="gps-read">
+          <div><small>Latitude</small><b id="gLat">—</b></div>
+          <div><small>Longitude</small><b id="gLon">—</b></div>
+          <div><small>Satellites</small><b id="gSats">—</b></div>
+          <div><small>Accuracy</small><b id="gAcc">—</b></div>
+          <div><small>Speed · heading</small><b id="gSpd">—</b></div>
+          <div><small>Altitude · GPS time</small><b id="gAlt">—</b></div>
+        </div>
+        <p class="note" id="gpsLine">Position appears here once the GPS has a fix.</p>
+      </section>
+
+      <section class="panel auto-panel" aria-label="Autonomy and safety">
+        <header class="ph"><h2>Autonomy &amp; safety</h2><span class="tag" id="roverLink">NO STATUS</span></header>
+        <div class="kv three safety-kv">
+          <div><small>Safety</small><b id="roverState">—</b><em id="roverReason">—</em></div>
+          <div><small>Output</small><b id="roverOutput">—</b><em id="roverLinkText">Waiting for ESP32…</em></div>
+          <div><small>In control</small><b id="roverOwner">—</b><em id="roverRejects">—</em></div>
+        </div>
+        <div class="auto-card" id="autoCard">
+          <div class="row-between"><span class="label">Autonomy</span><b id="autoState">OFF</b></div>
+          <p class="note" id="autoNote">Manual control. AUTO explores and avoids obstacles; RETURN drives back home along the GPS trail.</p>
+          <div class="kv three slim">
+            <div><small>Home</small><b id="homeInfo">not set</b></div>
+            <div><small>Distance</small><b id="homeDist">—</b></div>
+            <div><small>Trail</small><b id="homeCrumbs">—</b></div>
+          </div>
+          <div class="row-between wrap">
+            <button class="btn ghost" id="setHomeBtn" type="button">Set home here</button>
+            <label class="check"><input type="checkbox" id="stopOnPerson" checked> Stop AUTO when a person is found</label>
+          </div>
+          <div class="er-opts">
+            <span class="label">Emergency return</span>
+            <label class="toggle" title="Below 6.8 V resting for 30 s the rover drives home along its GPS trail by itself. Needs HOME and a GPS fix. At 6.0 V resting it stops."><input type="checkbox" id="lowRetToggle" checked><span></span>Return home on low battery <small>below 6.8 V</small></label>
+            <label class="toggle" title="If no command arrives for 3 s, the rover drives home instead of stopping. Needs HOME and a GPS fix. Use outdoors only."><input type="checkbox" id="rtlToggle"><span></span>Return home if the link is lost <small>instead of stopping</small></label>
+            <p class="note" id="erNote">Below 6.3 V (resting) the motors are limited to 45 %; at 6.0 V the rover stops to protect the cells.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel route-panel" aria-label="Route planner">
+        <header class="ph"><h2>Route home</h2><span class="tag" id="planTag">—</span></header>
+        <div class="row-between wrap route-ctl">
+          <div class="seg" role="group" aria-label="Route planner">
+            <button class="seg-btn active" id="planAstar" type="button" title="Cheapest safe route: prefers ground already driven, avoids blocked cells">A*</button>
+            <button class="seg-btn" id="planGreedy" type="button" title="Greedy best-first: heads straight for home, searches far fewer cells, route can be longer">Greedy</button>
+            <button class="seg-btn" id="planTrail" type="button" title="Retrace the GPS breadcrumbs (no planning)">Trail</button>
+          </div>
+          <button class="btn ghost small" id="planDemoBtn" type="button" title="The rover runs A* and Greedy on a made-up map and sends both routes here. Works indoors.">Planner demo</button>
+        </div>
+        <canvas class="plan-map" id="planMap" height="230" aria-label="Route map: grid, blocked cells and planned route"></canvas>
+        <div class="plan-legend"><span class="lg free">driven</span><span class="lg blocked">blocked</span><span class="lg route">route</span><span class="lg route2" id="lgGreedy" hidden>Greedy</span><span class="lg rover">rover</span><span class="lg home">home</span></div>
+        <p class="note" id="planStats">The rover maps 3 m cells as it drives. In RETURN it plans the way home and re-plans when an obstacle blocks the route.</p>
+      </section>
+
+      <section class="panel people" aria-label="People found">
+        <header class="ph"><h2>People found <span class="count" id="peopleCount">0</span></h2>
+          <div class="ph-right">
+            <div class="seg"><button class="seg-btn active" id="peopleToday" type="button">Today</button><button class="seg-btn" id="peopleAll" type="button">All</button></div>
+            <a class="btn ghost small" id="galleryBtn" href="/photos/index.html" target="_blank" rel="noopener">Gallery</a>
+            <a class="btn small" id="excelBtn" href="/api/sightings.xlsx" download>Excel ⬇</a>
+          </div>
+        </header>
+        <div class="table-wrap">
+          <table class="people-table">
+            <thead><tr><th>#</th><th>Photo</th><th>Person</th><th>Date &amp; time</th><th>Latitude</th><th>Longitude</th><th>Map</th><th>Conf.</th></tr></thead>
+            <tbody id="peopleBody"></tbody>
+          </table>
+        </div>
+        <p class="note" id="peopleNote">No one found yet.</p>
+      </section>
+
+      <section class="panel log-panel" aria-label="Event log">
+        <header class="ph"><h2>Event log</h2><div class="ph-right"><button class="btn ghost small" id="missionExport" type="button" title="Telemetry every second, events and people found: one CSV for your report">Export mission log</button><button class="btn ghost small" id="logClear" type="button">Clear</button></div></header>
+        <ol class="log" id="eventLog"></ol>
+      </section>
+
+      <section class="panel link-panel" aria-label="Communication link">
+        <header class="ph"><h2>Link</h2><span class="tag" id="linkMode">—</span></header>
+        <div class="kv four">
+          <div><small>Round trip</small><b id="rttValue">—</b><em id="rttNote">command → ack</em></div>
+          <div><small>Delivered</small><b id="ackValue">—</b><em id="ackNote">acknowledged</em></div>
+          <div><small>Lost</small><b id="lossValue">—</b><em id="lossNote">no ack in 2 s</em></div>
+          <div><small>Rate</small><b id="rateValue">—</b><em>commands / s</em></div>
+        </div>
+        <canvas class="spark tall" id="linkChart" height="64" aria-label="Round-trip time, last 60 s"></canvas>
+        <div class="kv four slim">
+          <div><small>Rover received</small><b id="rxSplit">—</b><em>direct · cloud · dup</em></div>
+          <div><small>Holds</small><b id="holdCount">—</b><em id="holdNote">late-command pauses</em></div>
+          <div><small>Rover IP</small><b id="roverIp">—</b><em id="roverWs">port 81</em></div>
+          <div><small>Last boot</small><b id="bootReason">—</b><em id="uptime">—</em></div>
+        </div>
+        <details class="override"><summary>Rover address (direct link)</summary>
+          <div class="override-row"><input id="wsIpInput" placeholder="automatic (rover reports its IP)" inputmode="decimal"><button class="btn ghost" id="wsIpSave" type="button">Save</button></div>
+        </details>
+      </section>
+
+      <details class="panel diag">
+        <summary>Diagnostics · command payload · TX log</summary>
+        <div class="kv four">
+          <div><small>Control</small><b id="controlStatus">READY</b><em id="controlStatusText">Waiting for input</em></div>
+          <div><small>Network</small><b id="networkStatus">CONNECTING</b><em id="networkStatusText">Starting Firebase listener</em></div>
+          <div><small>Server</small><b id="serverStatus">—</b><em id="serverText">arrow_server.py</em></div>
+          <div><small>Mode / input</small><b id="dataMode">MANUAL</b><em id="dataInput">PHONE</em></div>
+          <div><small>Emergency</small><b id="dataEmergency">NO</b><em id="dataTimestamp">—</em></div>
+          <div><small>Session</small><b id="sessionText">—</b><em>this browser tab</em></div>
+          <div><small>TX seq</small><b id="txSeq">0</b><em>commands sent</em></div>
+          <div><small>Cloud echo</small><b id="echoSeq">—</b><em id="echoStatus">—</em></div>
+        </div>
+        <div class="row-between"><button class="btn ghost small" id="downloadLogBtn" type="button">Download TX log (CSV)</button></div>
+      </details>
+    </section>
+  </main>
+  <footer><span>ARROW Lite</span><span>dashboard v17.0 · rover firmware v14.0</span><span>direct link ws://rover:81 (no internet needed) · cloud Firebase RTDB (optional)</span></footer>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<script src="./vendor/leaflet/leaflet.js"></script>
+<script src="./firebase-config.js"></script>
+<script type="module" src="./controller.js"></script>
+</body>
+</html>

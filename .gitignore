@@ -1,0 +1,15 @@
+# Private settings (copy the *_example files and fill your own)
+secrets.h
+ground_station/web/firebase-config.js
+
+# AI model and outputs
+*.pt
+ground_station/detections/
+*.log
+
+# Python / OS
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
+Thumbs.db

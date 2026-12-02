@@ -1,0 +1,16 @@
+{
+  "rules": {
+    "rover": {
+      "command": {
+        ".read": true,
+        ".write": true,
+        ".validate": "newData.hasChildren(['mode', 'leftMotor', 'rightMotor', 'emergencyStop', 'sessionId', 'seq']) && (newData.child('mode').val() === 'MANUAL' || newData.child('mode').val() === 'AUTONOMOUS' || newData.child('mode').val() === 'RETURN') && newData.child('leftMotor').isNumber() && newData.child('leftMotor').val() >= -100 && newData.child('leftMotor').val() <= 100 && newData.child('rightMotor').isNumber() && newData.child('rightMotor').val() >= -100 && newData.child('rightMotor').val() <= 100 && newData.child('emergencyStop').isBoolean() && newData.child('sessionId').isString() && newData.child('seq').isNumber()"
+      },
+      "status":     { ".read": true, ".write": true },
+      "camera":     { ".read": true, ".write": true },
+      "telemetry":  { ".read": true, ".write": true },
+      "ai":         { ".read": true, ".write": true },
+      "detections": { ".read": true, ".write": true }
+    }
+  }
+}

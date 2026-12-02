@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ARROW">
+<meta name="theme-color" content="#0b0f14">
+<title>ARROW Pilot</title>
+<link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22ARROW%20Pilot%22%2C%22short_name%22%3A%22ARROW%22%2C%22display%22%3A%22fullscreen%22%2C%22orientation%22%3A%22landscape%22%2C%22background_color%22%3A%22%230b0f14%22%2C%22theme_color%22%3A%22%230b0f14%22%7D">
+<style>
+:root {
+  --bg: #0b0f14; --panel: rgba(14, 20, 28, .86); --panel2: rgba(18, 25, 34, .97); --line: rgba(255,255,255,.10);
+  --fg: #e8eef5; --dim: #8b98a8; --accent: #2ec4b6; --gold: #f2c14e; --bad: #ef476f; --warn: #ffb020; --ok: #3ddc84;
+  --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px);
+  --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px);
+  --u: min(1vh, 1vw * .55);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--fg);
+  font: 500 14px/1.25 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; }
+body { position: fixed; inset: 0; touch-action: none; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; }
+input, select { font: inherit; color: var(--fg); }
+#app { position: absolute; inset: 0; }
+#feedWrap { position: absolute; inset: 0; background:
+  radial-gradient(ellipse at 50% 40%, #142131 0%, #0b0f14 70%),
+  repeating-linear-gradient(0deg, transparent 0 39px, rgba(255,255,255,.035) 39px 40px),
+  repeating-linear-gradient(90deg, transparent 0 39px, rgba(255,255,255,.035) 39px 40px); }
+#feed { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none; }
+#feedNote { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); color: var(--dim); text-align: center; font-size: 13px; max-width: 40vw; }
+#feedNote b { display: block; color: var(--fg); font-size: 15px; margin-bottom: 4px; letter-spacing: .08em; }
+#vignette { position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(180deg, rgba(0,0,0,.55) 0, transparent 22%, transparent 62%, rgba(0,0,0,.6) 100%); }
+#top { position: absolute; top: calc(var(--st) + 6px); left: calc(var(--sl) + 8px); right: calc(var(--sr) + 8px);
+  display: flex; align-items: center; gap: 6px; }
+.pill { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 15px;
+  background: var(--panel); border: 1px solid var(--line); font-size: 12px; font-weight: 700; letter-spacing: .04em; white-space: nowrap; }
+.pill i { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); flex: none; }
+.pill.ok i { background: var(--ok); box-shadow: 0 0 8px var(--ok); } .pill.warn i { background: var(--warn); } .pill.bad i { background: var(--bad); box-shadow: 0 0 8px var(--bad); }
+.pill small { color: var(--dim); font-weight: 600; }
+.grow { flex: 1; }
+.iconbtn { width: 38px; height: 34px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line);
+  display: grid; place-items: center; font-size: 17px; }
+.iconbtn.on { border-color: var(--accent); color: var(--accent); }
+#batt b { font-variant-numeric: tabular-nums; }
+#banners { position: absolute; top: calc(var(--st) + 44px); left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; align-items: center; width: min(60vw, 520px); pointer-events: none; }
+.banner { pointer-events: auto; display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 10px; border-radius: 12px;
+  background: rgba(30, 14, 20, .9); border: 1px solid var(--bad); font-size: 12.5px; }
+.banner.warn { background: rgba(36, 28, 8, .9); border-color: var(--warn); }
+.banner.info { background: rgba(10, 30, 32, .9); border-color: var(--accent); }
+.banner span { flex: 1; } .banner b { font-weight: 800; }
+.banner button { padding: 6px 10px; border-radius: 8px; background: var(--fg); color: #111; font-weight: 800; font-size: 12px; }
+#stickZone { position: absolute; left: calc(var(--sl) + 14px); bottom: calc(var(--sb) + 12px); width: calc(var(--u) * 44); height: calc(var(--u) * 44);
+  max-width: 200px; max-height: 200px; min-width: 130px; min-height: 130px; touch-action: none; }
+#stickBase { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, rgba(46,196,182,.10) 0, rgba(14,20,28,.55) 60%);
+  border: 2px solid rgba(255,255,255,.16); }
+#stickBase::before, #stickBase::after { content: ""; position: absolute; background: rgba(255,255,255,.12); }
+#stickBase::before { left: 50%; top: 12%; bottom: 12%; width: 1px; } #stickBase::after { top: 50%; left: 12%; right: 12%; height: 1px; }
+#knob { position: absolute; left: 50%; top: 50%; width: 38%; height: 38%; margin: -19% 0 0 -19%; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #4de0d2, #1b8f86 70%); box-shadow: 0 4px 16px rgba(0,0,0,.5), 0 0 0 3px rgba(255,255,255,.12) inset; }
+#stickZone.active #stickBase { border-color: var(--accent); }
+#stickLabel { position: absolute; left: -20px; right: -20px; bottom: -17px; text-shadow: 0 1px 3px #000; text-align: center; font-size: 10px; color: var(--dim); letter-spacing: .12em; pointer-events: none; font-variant-numeric: tabular-nums; }
+#driveArea { position: absolute; left: 0; top: calc(var(--st) + 48px); bottom: 0; width: 42vw; touch-action: none; }
+#stickZone { transition: left .12s ease, bottom .12s ease; pointer-events: none; }
+#stickZone.active { transition: none; }
+#stickZone.active #knob { background: radial-gradient(circle at 35% 30%, #6ff0e4, #22a79c 70%); }
+#hint { position: absolute; left: calc(var(--sl) + 20px); bottom: calc(var(--sb) + 220px); max-width: 34vw; padding: 8px 12px; border-radius: 12px;
+  background: rgba(46,196,182,.16); border: 1px solid var(--accent); font-size: 12.5px; pointer-events: none; transition: opacity .3s; }
+#hint.gone { opacity: 0; }
+.pill.tap { cursor: pointer; }
+#sonar { position: absolute; bottom: calc(var(--sb) + 12px); left: 50%; transform: translateX(-50%); display: flex; gap: 6px; align-items: flex-end; }
+.son { width: 74px; padding: 6px 6px 5px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); text-align: center; }
+.son small { display: block; font-size: 10px; color: var(--dim); letter-spacing: .1em; }
+.son b { display: block; font-size: 17px; font-variant-numeric: tabular-nums; }
+.son .bar { height: 4px; border-radius: 2px; background: rgba(255,255,255,.1); margin-top: 4px; overflow: hidden; }
+.son .bar i { display: block; height: 100%; width: 0; background: var(--ok); transition: width .2s; }
+.son.near { border-color: var(--warn); } .son.close { border-color: var(--bad); background: rgba(60,12,24,.85); }
+.son.front { width: 86px; }
+#autoNote { position: absolute; bottom: calc(var(--sb) + 84px); left: 50%; transform: translateX(-50%); font-size: 12px; color: var(--fg);
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 4px 10px; white-space: nowrap; max-width: 46vw; overflow: hidden; text-overflow: ellipsis; }
+#right { position: absolute; right: calc(var(--sr) + 12px); bottom: calc(var(--sb) + 12px); display: grid;
+  grid-template-columns: auto auto; grid-template-rows: auto auto; gap: 8px; align-items: end; justify-items: end; }
+#modes { grid-column: 1 / 3; display: flex; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 3px; }
+#modes button { padding: 10px 12px; border-radius: 11px; font-size: 12.5px; font-weight: 800; letter-spacing: .05em; color: var(--dim); }
+#modes button.on { background: var(--accent); color: #062421; }
+#modes button.on.ret { background: var(--gold); color: #2b1f00; }
+#small { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sbtn { width: 64px; height: 52px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); font-size: 11px; font-weight: 800;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; letter-spacing: .04em; }
+.sbtn em { font-style: normal; font-size: 16px; line-height: 1; }
+.sbtn.on { border-color: var(--gold); color: var(--gold); }
+.sbtn.hold.on { border-color: var(--accent); color: var(--accent); background: rgba(46,196,182,.15); }
+#estop { width: calc(var(--u) * 26); height: calc(var(--u) * 26); max-width: 112px; max-height: 112px; min-width: 82px; min-height: 82px; border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #ff6b88, #c8102e 70%); border: 4px solid #ffd166; box-shadow: 0 6px 20px rgba(200,16,46,.45);
+  font-weight: 900; font-size: 15px; letter-spacing: .06em; color: #fff; line-height: 1.05; }
+#estop.latched { background: radial-gradient(circle at 40% 35%, #555, #222 70%); border-color: var(--bad); animation: pulse 1s infinite; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 10px rgba(239,71,111,.25); } }
+#scrim { position: absolute; inset: 0; background: rgba(0,0,0,.35); opacity: 0; pointer-events: none; transition: opacity .2s; }
+#panel { position: absolute; top: 0; right: 0; bottom: 0; width: min(400px, 52vw); padding: calc(var(--st) + 8px) calc(var(--sr) + 10px) calc(var(--sb) + 8px) 10px;
+  background: var(--panel2); border-left: 1px solid var(--line); transform: translateX(105%); transition: transform .22s ease; display: flex; flex-direction: column; gap: 8px; }
+body.panel-open #panel { transform: none; } body.panel-open #scrim { opacity: 1; pointer-events: auto; }
+#tabs { display: flex; gap: 4px; }
+#tabs button { flex: 1; padding: 7px 2px; border-radius: 9px; font-size: 11.5px; font-weight: 800; color: var(--dim); background: rgba(255,255,255,.04); letter-spacing: .03em; }
+#tabs button.on { color: #062421; background: var(--accent); }
+.tab { display: none; flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; padding-right: 2px; }
+.tab.on { display: flex; flex-direction: column; gap: 8px; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 34px; }
+.row label, .row .lbl { font-size: 13px; }
+.row small { color: var(--dim); font-size: 11px; display: block; }
+.seg { display: flex; background: rgba(255,255,255,.05); border-radius: 10px; padding: 2px; }
+.seg button { padding: 6px 9px; border-radius: 8px; font-size: 12px; font-weight: 700; color: var(--dim); }
+.seg button.on { background: var(--fg); color: #111; }
+.tog { position: relative; width: 46px; height: 26px; flex: none; }
+.tog input { position: absolute; opacity: 0; inset: 0; margin: 0; z-index: 1; }
+.tog span { position: absolute; inset: 0; border-radius: 13px; background: rgba(255,255,255,.14); transition: background .15s; }
+.tog span::after { content: ""; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.tog input:checked + span { background: var(--accent); } .tog input:checked + span::after { transform: translateX(20px); }
+input[type=range] { width: 52%; accent-color: var(--accent); touch-action: pan-x; }
+.btn { padding: 8px 12px; border-radius: 10px; background: rgba(255,255,255,.08); border: 1px solid var(--line); font-weight: 700; font-size: 12.5px; }
+.btn.pri { background: var(--accent); color: #062421; border-color: transparent; }
+.btn.gold { background: var(--gold); color: #2b1f00; border-color: transparent; }
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.tab .row { min-height: 30px; }
+.tile { padding: 6px 8px; border-radius: 10px; background: rgba(255,255,255,.05); }
+.tile small { display: block; color: var(--dim); font-size: 10.5px; letter-spacing: .05em; }
+.tile b { font-size: 14px; font-variant-numeric: tabular-nums; word-break: break-all; }
+.txt { width: 100%; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: rgba(0,0,0,.3); -webkit-user-select: text; user-select: text; }
+.note { color: var(--dim); font-size: 11.5px; }
+h4 { margin: 2px 0 0; font-size: 11px; letter-spacing: .12em; color: var(--dim); }
+#toast { position: absolute; left: 50%; bottom: calc(var(--sb) + 118px); transform: translateX(-50%); padding: 7px 12px; border-radius: 10px; background: rgba(0,0,0,.8); border: 1px solid var(--line);
+  font-size: 12.5px; opacity: 0; transition: opacity .2s; pointer-events: none; white-space: nowrap; }
+#toast.show { opacity: 1; }
+#rotate { position: absolute; inset: 0; background: var(--bg); display: none; place-items: center; text-align: center; padding: 30px; z-index: 50; }
+#rotate div { font-size: 60px; animation: rot 2s infinite ease-in-out; } #rotate p { color: var(--dim); }
+@keyframes rot { 50% { transform: rotate(90deg); } }
+@media (orientation: portrait) { #rotate { display: grid; } }
+@media (max-width: 720px) { .son { width: 54px; padding: 5px 3px 4px; } .son.front { width: 62px; } .son b { font-size: 14px; } #sonar { gap: 4px; }
+  #banners { width: min(52vw, 520px); } .pill { padding: 0 8px; font-size: 11px; } }
+@media (max-height: 330px) { .son { width: 64px; } .son b { font-size: 15px; } #modes button { padding: 7px 8px; } .sbtn { width: 54px; height: 42px; } #hint { bottom: calc(var(--sb) + 170px); } }
+@media (max-width: 720px) { .sbtn { width: 56px; height: 46px; } #modes button { padding: 8px 9px; font-size: 12px; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="feedWrap"><img id="feed" alt=""><div id="feedNote"><b>CAMERA OFF</b>Tap 📷 to show the rover's camera</div></div>
+  <div id="vignette"></div>
+  <div id="top">
+    <div class="pill tap" id="pLink"><i></i><span id="tLink">CONNECTING…</span></div>
+    <div class="pill" id="pRover"><i></i><span id="tRover">ROVER —</span></div>
+    <div class="pill" id="pMode"><span id="tMode">MANUAL</span></div>
+    <div class="grow"></div>
+    <div class="pill tap" id="pGps"><span>🛰</span><span id="tGps">—</span></div>
+    <div class="pill tap" id="pBatt"><span>🔋</span><b id="tBatt">—</b><small id="tBattV"></small></div>
+    <div class="pill tap" id="pAi" hidden><span>👤</span><b id="tAi">0</b></div>
+    <button class="iconbtn" id="bCam" aria-label="Camera">📷</button>
+    <button class="iconbtn" id="bFull" aria-label="Full screen">⛶</button>
+    <button class="iconbtn" id="bMenu" aria-label="All features">☰</button>
+  </div>
+  <div id="banners">
+    <div class="banner" id="bnEstop" hidden><span><b>E-STOP</b> — the rover is stopped.</span><button id="bnEstopBtn">RELEASE</button></div>
+    <div class="banner" id="bnEr" hidden><span id="bnErText"><b>EMERGENCY RETURN</b></span><button id="bnErBtn">TAKE CONTROL</button></div>
+    <div class="banner warn" id="bnOwner" hidden><span><b>Another controller is driving</b> (the laptop dashboard). Close it, or wait — the phone takes over 3 s after it goes quiet.</span></div>
+    <div class="banner warn" id="bnBatt" hidden><span id="bnBattText"></span></div>
+    <div class="banner info" id="bnObst" hidden><span><b>Obstacle ahead</b> — forward blocked by the guard. Reverse or turn.</span></div>
+  </div>
+  <div id="autoNote" hidden></div>
+  <div id="sonar">
+    <div class="son" id="sL"><small>LEFT</small><b>—</b><div class="bar"><i></i></div></div>
+    <div class="son front" id="sF"><small>FRONT</small><b>—</b><div class="bar"><i></i></div></div>
+    <div class="son" id="sR"><small>RIGHT</small><b>—</b><div class="bar"><i></i></div></div>
+  </div>
+  <div id="driveArea"></div>
+  <div id="stickZone"><div id="stickBase"></div><div id="knob"></div><div id="stickLabel">DRIVE</div></div>
+  <div id="hint" hidden>👍 Put your thumb <b>anywhere on the left</b> to drive. Tap the top pills for details.</div>
+
+  <div id="right">
+    <div id="modes">
+      <button data-m="MANUAL" class="on">MANUAL</button><button data-m="AUTONOMOUS">AUTO</button><button data-m="RETURN" class="ret">RETURN</button>
+    </div>
+    <div id="small">
+      <button class="sbtn" id="bSpeed"><em id="tSpeed">60</em>SPEED</button>
+      <button class="sbtn hold" id="bBoost"><em>⚡</em>BOOST</button>
+      <button class="sbtn" id="bLight"><em>💡</em>LIGHT</button>
+      <button class="sbtn" id="bHome"><em>🏠</em>HOME</button>
+    </div>
+    <button id="estop">E-STOP</button>
+  </div>
+  <div id="toast"></div>
+  <div id="scrim"></div>
+  <aside id="panel">
+    <div class="row"><b style="letter-spacing:.1em">ARROW PILOT</b><button class="iconbtn" id="bClose" aria-label="Close">✕</button></div>
+    <div id="tabs">
+      <button data-t="drive" class="on">Drive</button><button data-t="ret">Return</button><button data-t="sens">Sensors</button><button data-t="cam">Camera</button><button data-t="link">Link</button>
+    </div>
+    <section class="tab on" id="tab-drive">
+      <div class="row"><span class="lbl">Speed limit <small id="spdTxt">60 %</small></span><input type="range" id="rSpeed" min="20" max="100" step="5" value="60"></div>
+      <div class="row"><span class="lbl">Steering feel <small>softer near the centre</small></span><div class="seg" id="segExpo"><button data-v="0">Direct</button><button data-v="1" class="on">Smooth</button></div></div>
+      <div class="row"><span class="lbl">Obstacle guard <small>blocks forward under 20 cm</small></span><label class="tog"><input type="checkbox" id="cGuard" checked><span></span></label></div>
+      <h4>HEADLIGHT</h4>
+      <div class="row"><div class="seg" id="segLight"><button data-v="off" class="on">Off</button><button data-v="auto">Auto</button><button data-v="on">On</button></div><input type="range" id="rLight" min="10" max="100" step="10" value="70"></div>
+      <div class="row"><span class="lbl">Vibrate on taps <small>Android only</small></span><label class="tog"><input type="checkbox" id="cHaptic" checked><span></span></label></div>
+      <p class="note">E-STOP always works, from any phone or laptop. RELEASE it before driving again.</p>
+    </section>
+    <section class="tab" id="tab-ret">
+      <div class="tiles">
+        <div class="tile"><small>HOME</small><b id="vHome">not set</b></div>
+        <div class="tile"><small>DISTANCE</small><b id="vHomeDist">—</b></div>
+        <div class="tile"><small>TRAIL</small><b id="vCrumbs">—</b></div>
+      </div>
+      <div class="row"><span class="lbl">Set HOME here <small>needs a GPS fix outdoors</small></span><button class="btn gold" id="bSetHome">SET HOME</button></div>
+      <div class="row"><span class="lbl">Return on low battery <small>below 6.8 V resting, 30 s</small></span><label class="tog"><input type="checkbox" id="cLowRet" checked><span></span></label></div>
+      <div class="row"><span class="lbl">Return if the link is lost <small>instead of stopping — outdoors only</small></span><label class="tog"><input type="checkbox" id="cRtl"><span></span></label></div>
+      <h4>ROUTE PLANNER</h4>
+      <div class="row"><div class="seg" id="segPlan"><button data-v="astar" class="on">A*</button><button data-v="greedy">Greedy</button><button data-v="trail">Trail</button></div><button class="btn" id="bDemo">Planner demo</button></div>
+      <div class="tiles">
+        <div class="tile"><small>PLAN</small><b id="vPlan">—</b></div>
+        <div class="tile"><small>LENGTH</small><b id="vPlanLen">—</b></div>
+        <div class="tile"><small>REPLANS</small><b id="vReplans">—</b></div>
+      </div>
+    </section>
+    <section class="tab" id="tab-sens">
+      <div class="tiles">
+        <div class="tile"><small>BATTERY</small><b id="vBattV">—</b></div>
+        <div class="tile"><small>CURRENT</small><b id="vBattA">—</b></div>
+        <div class="tile"><small>CHARGE</small><b id="vBattP">—</b></div>
+        <div class="tile"><small>GPS</small><b id="vGps">—</b></div>
+        <div class="tile"><small>LATITUDE</small><b id="vLat">—</b></div>
+        <div class="tile"><small>LONGITUDE</small><b id="vLon">—</b></div>
+        <div class="tile"><small>GAS (MQ-6)</small><b id="vGas">—</b></div>
+        <div class="tile"><small>LIGHT (LDR)</small><b id="vLdr">—</b></div>
+        <div class="tile"><small>SPEED</small><b id="vSpd">—</b></div>
+        <div class="tile"><small>WHEELS L / R</small><b id="vWheels">—</b></div>
+        <div class="tile"><small>SONAR QUALITY</small><b id="vQual">—</b></div>
+        <div class="tile"><small>AUTO</small><b id="vAuto">—</b></div>
+      </div>
+    </section>
+    <section class="tab" id="tab-cam">
+      <div class="row"><span class="lbl">Camera <small id="vCamIp">looking for the camera…</small></span><label class="tog"><input type="checkbox" id="cCam"><span></span></label></div>
+      <div class="row"><span class="lbl">View <small>AI = boxes around people (laptop)</small></span><div class="seg" id="segView"><button data-v="ai" class="on">AI</button><button data-v="direct">Direct</button></div></div>
+      <div class="tiles">
+        <div class="tile"><small>AI</small><b id="vAiState">—</b></div>
+        <div class="tile"><small>PEOPLE NOW</small><b id="vAiCount">—</b></div>
+        <div class="tile"><small>SAVED</small><b id="vAiSaved">—</b></div>
+      </div>
+      <div class="row"><span class="lbl">Stop AUTO when a person is found</span><label class="tog"><input type="checkbox" id="cStopPerson" checked><span></span></label></div>
+      <div class="row"><button class="btn" id="bFindCam">Find camera</button><input class="txt" id="iCam" placeholder="camera IP (optional)" style="width:55%" inputmode="decimal"></div>
+    </section>
+    <section class="tab" id="tab-link">
+      <div class="row"><input class="txt" id="iRover" placeholder="rover IP, e.g. 192.168.1.13" inputmode="decimal" style="width:60%"><button class="btn pri" id="bConnect">Connect</button></div>
+      <div class="row"><button class="btn" id="bFindRover">Find rover on Wi-Fi</button><span class="note" id="vFind"></span></div>
+      <div class="tiles">
+        <div class="tile"><small>LINK</small><b id="vLink">—</b></div>
+        <div class="tile"><small>PING</small><b id="vRtt">—</b></div>
+        <div class="tile"><small>WI-FI</small><b id="vRssi">—</b></div>
+        <div class="tile"><small>FIRMWARE</small><b id="vFw">—</b></div>
+        <div class="tile"><small>UPTIME</small><b id="vUp">—</b></div>
+        <div class="tile"><small>CONTROLLER</small><b id="vOwner">—</b></div>
+      </div>
+      <p class="note">Phone, rover and laptop on the same Wi-Fi (a phone hotspot works, mobile data can be off).
+        iPhone: Share → <b>Add to Home Screen</b> for full screen. Use one controller at a time.</p>
+      <p class="note" id="vSession"></p>
+    </section>
+  </aside>
+  <div id="rotate"><div>📱</div><h3>Turn your phone sideways</h3><p>ARROW Pilot is made for landscape, like a game.</p></div>
+</div>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const ls = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
+             set(k, v) { try { localStorage.setItem(k, String(v)); } catch (e) {} } };
+const SESSION = "app" + Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
+$("vSession").textContent = "ARROW Pilot v1.1 · session " + SESSION;
+const now = () => performance.now();
+const S = {
+  mode: "MANUAL", emergency: false, pendingReset: false, resetAt: 0, setHome: false, setHomeAt: 0,
+  cancel: false, cancelAt: 0, planDemo: false, planDemoAt: 0,
+  guard: ls.get("apGuard", "1") === "1", rtl: ls.get("apRtl", "0") === "1", lowRet: ls.get("apLowRet", "1") === "1",
+  planner: ls.get("apPlanner", "astar"), speed: Number(ls.get("apSpeed", "60")), expo: ls.get("apExpo", "1") === "1",
+  lightMode: ls.get("apLight", "off"), lightPct: Number(ls.get("apLightPct", "70")), haptic: ls.get("apHaptic", "1") === "1",
+  boost: false, x: 0, y: 0, seq: 0,
+};
+let st = null, tm = null, pl = null, stAt = 0, lastRejects = null, rejectedAt = 0;
+let toastT = 0;
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 2200); }
+function buzz(ms = 12) { if (S.haptic && navigator.vibrate) try { navigator.vibrate(ms); } catch (e) {} }
+function pill(id, cls, text) { const p = $(id); p.classList.remove("ok", "warn", "bad"); if (cls) p.classList.add(cls); if (text !== undefined) p.querySelector("span:not(:first-child), span").textContent = text; }
+const fmtCm = v => v === -2 ? "FAR" : (v == null || v < 0) ? "—" : v >= 100 ? (v / 100).toFixed(1) + " m" : Math.round(v) + "";
+let server = null;
+async function api(path, opt) { const r = await fetch(path, { cache: "no-store", ...(opt || {}) }); return r.json(); }
+async function serverPoll() {
+  try { server = await api("/api/status"); } catch (e) { server = null; }
+  renderAi(); renderCamNote();
+}
+setInterval(serverPoll, 4000); serverPoll();
+const link = { ws: null, open: false, url: "", fails: 0, lastMsg: 0, rtt: null, pings: new Map(), retryT: 0, finding: false };
+function roverAddr() { return (ls.get("apRoverIp", "") || "").trim(); }
+async function findRover(manual) {
+  if (link.finding) return; link.finding = true; $("vFind").textContent = "searching…";
+  try {
+    const j = await api("/api/find-rover");
+    if (j.ip) { ls.set("apRoverIp", j.ip); $("iRover").value = j.ip; $("vFind").textContent = "found " + j.ip; if (manual) toast("Rover found at " + j.ip); connect(true); }
+    else { $("vFind").textContent = "not found — type its IP"; if (manual) toast("Rover not found on this Wi-Fi"); }
+  } catch (e) { $("vFind").textContent = "laptop server not reachable"; }
+  link.finding = false;
+}
+// Open WebSocket to the rover
+function connect(force) {
+  if (link.ws && !force) return;
+  if (link.ws) { try { link.ws.onclose = null; link.ws.close(); } catch (e) {} link.ws = null; link.open = false; }
+  let ip = roverAddr();
+  if (!ip) { ip = "arrow-rover.local"; if (link.fails === 0 || link.fails % 3 === 0) findRover(false); }
+  else if (link.fails >= 4 && link.fails % 4 === 0) findRover(false);
+  link.url = `ws://${ip}:81/`;
+  let ws;
+  try { ws = new WebSocket(link.url); } catch (e) { scheduleRetry(); return; }
+  link.ws = ws;
+  const t = setTimeout(() => { if (ws.readyState !== 1) ws.close(); }, 4000);
+  ws.onopen = () => {
+    clearTimeout(t); link.open = true; link.fails = 0; link.lastMsg = now();
+    if (ip !== "arrow-rover.local") fetch(`/api/rover?ip=${encodeURIComponent(ip)}`).catch(() => {});
+    buzz(25); toast("Direct link up"); sendCommand();
+  };
+  ws.onmessage = ev => { link.lastMsg = now(); let m; try { m = JSON.parse(ev.data); } catch (e) { return; } onMsg(m); };
+  ws.onclose = () => { clearTimeout(t); const was = link.open; link.open = false; link.ws = null; link.fails++; if (was) { toast("Direct link lost — reconnecting"); buzz(60); } scheduleRetry(); };
+  ws.onerror = () => {};
+}
+function scheduleRetry() { clearTimeout(link.retryT); link.retryT = setTimeout(() => connect(), Math.min(400 * (1 + link.fails), 2500)); }
+setInterval(() => {
+  if (!link.open) return;
+  if (now() - link.lastMsg > 6000) { try { link.ws.close(); } catch (e) {} return; }
+  const id = (Math.random() * 1e9) | 0; link.pings.set(id, now());
+  try { link.ws.send(JSON.stringify({ t: "ping", id })); } catch (e) {}
+  for (const [k, v] of link.pings) if (now() - v > 5000) link.pings.delete(k);
+}, 1000);
+function onMsg(m) {
+  if (m.t === "pong") { const t0 = link.pings.get(m.id); if (t0) { link.rtt = Math.round(now() - t0); link.pings.delete(m.id); } }
+  else if (m.t === "st") { onStatus(m); }
+  else if (m.t === "tm") { tm = m; renderTelemetry(); postGps(); }
+  else if (m.t === "pl") { pl = m; if (S.planDemo && m.demo) S.planDemo = false; renderReturn(); }
+}
+function headOut() {
+  if (S.lightMode === "on") return S.lightPct;
+  if (S.lightMode === "auto") { const mv = tm?.light?.mv; return (tm?.light?.present && mv != null && mv > 2200) ? S.lightPct : 0; }
+  return 0;
+}
+// Turn joystick position into a drive command
+function makeCommand() {
+  let a = S.x, b = S.y;
+  if (Math.abs(a) < .07) a = 0; if (Math.abs(b) < .07) b = 0;
+  if (S.expo) { a = Math.sign(a) * a * a * .65 + a * .35; b = Math.sign(b) * b * b * .4 + b * .6; }
+  let left = b + a, right = b - a;
+  const peak = Math.max(1, Math.abs(left), Math.abs(right));
+  const limit = S.boost ? 100 : S.speed;
+  const t = now();
+  if (S.pendingReset && t - S.resetAt > 1500) S.pendingReset = false;
+  if (S.setHome && t - S.setHomeAt > 2500) S.setHome = false;
+  if (S.cancel && t - S.cancelAt > 2500) S.cancel = false;
+  if (S.planDemo && t - S.planDemoAt > 3000) S.planDemo = false;
+  return {
+    t: "cmd", mode: S.mode, input: "APP",
+    leftMotor: S.emergency ? 0 : Math.round(left / peak * limit), rightMotor: S.emergency ? 0 : Math.round(right / peak * limit),
+    emergencyStop: S.emergency, resetEstop: S.pendingReset, setHome: S.setHome, guard: S.guard, rtl: S.rtl, lowRet: S.lowRet,
+    lights: headOut(), cancelReturn: S.cancel, planner: S.planner, planDemo: S.planDemo,
+    timestamp: Date.now(), sessionId: SESSION, seq: ++S.seq,
+  };
+}
+let lastSent = 0, lastSig = "";
+function sendCommand() {
+  if (!link.open) return;
+  const c = makeCommand();
+  try { link.ws.send(JSON.stringify(c)); lastSent = now(); lastSig = sig(c); } catch (e) {}
+}
+const sig = c => [c.mode, c.leftMotor, c.rightMotor, c.emergencyStop, c.resetEstop, c.setHome, c.guard, c.rtl, c.lowRet, c.lights, c.cancelReturn, c.planner, c.planDemo].join("|");
+setInterval(() => {
+  if (!link.open) return;
+  const moving = S.x || S.y || S.mode !== "MANUAL";
+  const peek = makeCommand(); S.seq--;
+  if (sig(peek) !== lastSig || now() - lastSent >= (moving ? 150 : 500)) sendCommand();
+}, 50);
+let prevEr = false, prevMode = "", prevAiSaved = null;
+function onStatus(m) {
+  st = m; stAt = now();
+  if (lastRejects !== null && m.rejectNotOwner > lastRejects && m.owner && m.owner !== SESSION) rejectedAt = now();
+  lastRejects = m.rejectNotOwner;
+  if (m.owner === SESSION) rejectedAt = 0;
+  if (m.er?.active && !prevEr) { toast("EMERGENCY RETURN: " + (m.er.why || "")); buzz(200); }
+  prevEr = !!m.er?.active;
+  if (m.estop && !S.emergency && !S.pendingReset) {   }
+  render();
+}
+function render() {
+  const fresh = st && now() - stAt < 3000;
+  if (link.open) pill("pLink", "ok", `DIRECT ${link.rtt ?? "…"} ms`);
+  else pill("pLink", "bad", link.fails ? "RECONNECTING…" : "CONNECTING…");
+  if (!fresh) pill("pRover", "", "ROVER —");
+  else if (st.estop) pill("pRover", "bad", "E-STOP");
+  else if (st.er?.active) pill("pRover", "warn", "RETURNING");
+  else if (st.holding) pill("pRover", "warn", "HOLD");
+  else if (st.armed) pill("pRover", "ok", "ARMED");
+  else pill("pRover", "warn", "SAFE — RELEASE STICK");
+  const m = fresh ? st.mode : S.mode;
+  $("tMode").textContent = m === "AUTONOMOUS" ? "AUTO" : m;
+  $("pMode").style.borderColor = m === "RETURN" ? "var(--gold)" : m === "AUTONOMOUS" ? "var(--accent)" : "";
+  document.querySelectorAll("#modes button").forEach(b => b.classList.toggle("on", b.dataset.m === S.mode));
+  $("bnEstop").hidden = !(fresh && st.estop) && !S.emergency;
+  $("estop").classList.toggle("latched", S.emergency || !!(fresh && st.estop));
+  $("estop").textContent = (S.emergency || (fresh && st.estop)) ? "STOPPED" : "E-STOP";
+  $("bnEr").hidden = !(fresh && st.er?.active);
+  if (fresh && st.er?.active) $("bnErText").innerHTML = `<b>EMERGENCY RETURN</b> · ${st.er.why || ""}${st.auto?.distHomeM != null ? ` · ${Math.round(st.auto.distHomeM)} m to home` : ""}`;
+  $("bnOwner").hidden = !(rejectedAt && now() - rejectedAt < 2500);
+  $("bnObst").hidden = !(fresh && st.obstacle && S.mode === "MANUAL");
+  const d = fresh ? st.dist : {};
+  sonarTile("sL", d?.left); sonarTile("sF", d?.front); sonarTile("sR", d?.right);
+  const fc = d?.front; const closeNow = fresh && fc > 0 && fc < 25 && S.y > 0.1 && S.mode === "MANUAL";
+  if (closeNow && !render.wasClose) buzz([40, 30, 40]); render.wasClose = closeNow;
+  const a = fresh ? st.auto : null;
+  const showNote = a && st.mode !== "MANUAL" && (a.note || a.state);
+  $("autoNote").hidden = !showNote; if (showNote) $("autoNote").textContent = `${a.state}${a.note ? " · " + a.note : ""}`;
+  $("vLink").textContent = link.open ? "direct" : "down"; $("vRtt").textContent = link.rtt != null ? link.rtt + " ms" : "—";
+  $("vRssi").textContent = fresh ? st.rssi + " dBm" : "—"; $("vFw").textContent = fresh ? st.fw : "—";
+  $("vUp").textContent = fresh ? Math.round(st.uptimeMs / 60000) + " min" : "—";
+  $("vOwner").textContent = !fresh ? "—" : st.owner === SESSION ? "this phone" : st.owner ? "other" : "none";
+  $("vWheels").textContent = fresh ? `${st.appliedLeft} / ${st.appliedRight}` : "—";
+  $("vQual").textContent = fresh && st.distQ ? `${st.distQ.left}·${st.distQ.front}·${st.distQ.right}` : "—";
+  $("vAuto").textContent = a ? a.state : "—";
+  renderReturn();
+}
+function sonarTile(id, v) {
+  const el = $(id); el.querySelector("b").textContent = fmtCm(v);
+  const cm = v === -2 ? 400 : v;
+  const near = cm > 0 && cm < 60, close = cm > 0 && cm < 25;
+  el.classList.toggle("near", near && !close); el.classList.toggle("close", close);
+  const i = el.querySelector(".bar i"); const pct = cm > 0 ? Math.min(100, cm / 2) : 0;
+  i.style.width = pct + "%"; i.style.background = close ? "var(--bad)" : near ? "var(--warn)" : "var(--ok)";
+}
+function renderReturn() {
+  const a = st?.auto;
+  $("vHome").textContent = a?.homeSet ? `${Number(a.homeLat).toFixed(4)}, ${Number(a.homeLon).toFixed(4)}` : "not set";
+  $("vHomeDist").textContent = a?.distHomeM != null ? `${Math.round(a.distHomeM)} m` : "—";
+  $("vCrumbs").textContent = a ? String(a.crumbs ?? 0) : "—";
+  $("vPlan").textContent = a?.planner ? `${a.planner}${a.planOk ? " ✓" : ""}` : "—";
+  $("vPlanLen").textContent = a?.planLenM ? `${a.planLenM} m · ${a.planWps} wp` : "—";
+  $("vReplans").textContent = a ? String(a.replans ?? 0) : "—";
+  $("bHome").classList.toggle("on", !!a?.homeSet);
+}
+function renderTelemetry() {
+  const b = tm?.battery, g = tm?.gps, q = tm?.gas, li = tm?.light;
+  if (b?.present && b.source === "battery") {
+    $("tBatt").textContent = b.percent + "%"; $("tBattV").textContent = b.volts.toFixed(1) + " V";
+    pill("pBatt", b.critical || b.empty ? "bad" : b.low ? "warn" : "ok");
+    $("vBattV").textContent = b.volts.toFixed(2) + " V"; $("vBattA").textContent = (b.currentMa / 1000).toFixed(2) + " A"; $("vBattP").textContent = b.percent + " %";
+  } else {
+    $("tBatt").textContent = b?.present ? "OFF" : "—"; $("tBattV").textContent = b?.present ? "motor pack" : "";
+    pill("pBatt", b?.present ? "warn" : ""); $("vBattV").textContent = b?.present ? "pack off" : "no INA219"; $("vBattA").textContent = "—"; $("vBattP").textContent = "—";
+  }
+  const bl = $("bnBatt");
+  if (b?.present && b.source === "battery" && (b.low || b.critical || b.empty)) {
+    bl.hidden = false; bl.className = "banner " + (b.critical || b.empty ? "" : "warn");
+    $("bnBattText").innerHTML = `<b>Battery ${b.empty ? "EMPTY" : b.critical ? "CRITICAL" : "LOW"}</b> — ${b.restV?.toFixed(2) ?? b.volts.toFixed(2)} V resting. ${b.empty ? "Stopping to protect the cells." : "Drive back and charge."}`;
+  } else bl.hidden = true;
+  if (g?.present) {
+    $("tGps").textContent = g.fix ? `${g.sats} sats` : `no fix · ${g.sats || 0}`; pill("pGps", g.fix ? "ok" : "warn");
+    $("vGps").textContent = g.fix ? `FIX · ${g.sats} · hdop ${g.hdop}` : `searching · ${g.sats || 0}`;
+    $("vLat").textContent = g.fix ? Number(g.lat).toFixed(6) : "—"; $("vLon").textContent = g.fix ? Number(g.lon).toFixed(6) : "—";
+    $("vSpd").textContent = g.fix ? `${g.speedKmh ?? 0} km/h` : "—";
+  } else { $("tGps").textContent = "—"; pill("pGps", ""); $("vGps").textContent = "no GPS"; }
+  $("vGas").textContent = q?.present ? (q.warm ? `${q.ratio}×${q.alert ? " ⚠ ALERT" : ""}` : `warming ${q.warmLeftS}s`) : "—";
+  $("vLdr").textContent = li?.present ? `${li.mv} mV` : "—";
+}
+let gpsPostAt = 0;
+function postGps() {
+  const g = tm?.gps; if (!g || now() - gpsPostAt < 1800) return; gpsPostAt = now();
+  fetch("/api/gps", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(g) }).catch(() => {});
+}
+setInterval(render, 400);
+(() => {
+  const area = $("driveArea"), zone = $("stickZone"), knob = $("knob"), label = $("stickLabel");
+  let pid = null, cx = 0, cy = 0, r = 1;
+  function start(e) {
+    if (pid !== null) return; pid = e.pointerId; area.setPointerCapture(pid);
+    const w = zone.offsetWidth, h = zone.offsetHeight, H = innerHeight;
+    const x = Math.max(w / 2 + 6, Math.min(e.clientX, area.getBoundingClientRect().right - w / 2));
+    const y = Math.max(area.getBoundingClientRect().top + h / 2, Math.min(e.clientY, H - h / 2 - 6));
+    zone.classList.add("active"); zone.style.left = (x - w / 2) + "px"; zone.style.bottom = (H - y - h / 2) + "px";
+    cx = x; cy = y; r = w * .42; knob.style.transform = ""; buzz(8); hideHint();
+  }
+  function move(e) {
+    if (e.pointerId !== pid) return;
+    let dx = e.clientX - cx, dy = e.clientY - cy; const len = Math.hypot(dx, dy);
+    if (len > r) { dx = dx / len * r; dy = dy / len * r; }
+    knob.style.transform = `translate(${dx}px, ${dy}px)`;
+    S.x = +(dx / r).toFixed(3); S.y = +(-dy / r).toFixed(3);
+  }
+  function end(e) {
+    if (e.pointerId !== pid) return; pid = null; zone.classList.remove("active");
+    zone.style.left = ""; zone.style.bottom = ""; knob.style.transform = ""; S.x = 0; S.y = 0; sendCommand();
+  }
+  area.addEventListener("pointerdown", start); area.addEventListener("pointermove", move);
+  area.addEventListener("pointerup", end); area.addEventListener("pointercancel", end); area.addEventListener("lostpointercapture", end);
+  setInterval(() => {
+    if (S.x || S.y) { const c = makeCommand(); S.seq--; label.textContent = `L ${c.leftMotor} · R ${c.rightMotor}${S.boost ? " ⚡" : ""}`; }
+    else label.textContent = "DRIVE";
+  }, 120);
+})();
+let hintT = 0;
+function hideHint() { const h = $("hint"); if (h.hidden) return; h.classList.add("gone"); clearTimeout(hintT); hintT = setTimeout(() => h.hidden = true, 350); ls.set("apHint", "1"); }
+if (ls.get("apHint", "0") !== "1") { $("hint").hidden = false; setTimeout(hideHint, 9000); }
+function setMode(m) {
+  if (m === S.mode) return;
+  if (st?.er?.active && m !== "RETURN") { S.cancel = true; S.cancelAt = now(); }
+  S.mode = m; buzz(15);
+  toast(m === "AUTONOMOUS" ? "AUTO: exploring on its own — E-STOP or MANUAL stops it"
+      : m === "RETURN" ? (st?.auto?.homeSet ? "RETURN: driving back to HOME" : "RETURN needs HOME — set it outdoors first") : "MANUAL control");
+  sendCommand(); render();
+}
+document.querySelectorAll("#modes button").forEach(b => b.addEventListener("click", () => setMode(b.dataset.m)));
+$("estop").addEventListener("click", () => {
+  if (S.emergency || st?.estop) { release(); return; }
+  S.emergency = true; S.mode = "MANUAL"; S.x = S.y = 0; buzz([60, 40, 60]); sendCommand(); toast("E-STOP — tap again or RELEASE to clear"); render();
+});
+function release() { S.emergency = false; S.pendingReset = true; S.resetAt = now(); S.mode = "MANUAL"; buzz(20); sendCommand(); toast("Released — centre the stick to arm"); render(); }
+$("bnEstopBtn").addEventListener("click", release);
+$("bnErBtn").addEventListener("click", () => { S.cancel = true; S.cancelAt = now(); S.mode = "MANUAL"; sendCommand(); toast("You have control"); });
+const SPEEDS = [40, 60, 80, 100];
+$("bSpeed").addEventListener("click", () => { const i = SPEEDS.indexOf(S.speed); setSpeed(SPEEDS[(i + 1) % SPEEDS.length] || 60); buzz(); });
+function setSpeed(v) { S.speed = v; ls.set("apSpeed", v); $("tSpeed").textContent = v; $("rSpeed").value = v; $("spdTxt").textContent = v + " %"; }
+$("rSpeed").addEventListener("input", e => setSpeed(Number(e.target.value)));
+const boostBtn = $("bBoost");
+boostBtn.addEventListener("pointerdown", e => { S.boost = true; boostBtn.classList.add("on"); boostBtn.setPointerCapture(e.pointerId); buzz(); });
+["pointerup", "pointercancel", "lostpointercapture"].forEach(ev => boostBtn.addEventListener(ev, () => { S.boost = false; boostBtn.classList.remove("on"); }));
+$("bLight").addEventListener("click", () => { setLight(S.lightMode === "off" ? "on" : "off"); buzz(); });
+function setLight(m) { S.lightMode = m; ls.set("apLight", m); $("bLight").classList.toggle("on", m !== "off"); document.querySelectorAll("#segLight button").forEach(b => b.classList.toggle("on", b.dataset.v === m)); sendCommand(); }
+$("rLight").addEventListener("input", e => { S.lightPct = Number(e.target.value); ls.set("apLightPct", S.lightPct); });
+function doSetHome() {
+  if (!tm?.gps?.fix) toast("No GPS fix yet — HOME is saved at the next good fix");
+  else toast("HOME set here");
+  S.setHome = true; S.setHomeAt = now(); buzz(30); sendCommand();
+}
+$("bHome").addEventListener("click", doSetHome); $("bSetHome").addEventListener("click", doSetHome);
+$("cGuard").addEventListener("change", e => { S.guard = e.target.checked; ls.set("apGuard", S.guard ? 1 : 0); toast(S.guard ? "Obstacle guard ON" : "Obstacle guard OFF — careful"); sendCommand(); });
+$("cRtl").addEventListener("change", e => { S.rtl = e.target.checked; ls.set("apRtl", S.rtl ? 1 : 0); sendCommand(); });
+$("cLowRet").addEventListener("change", e => { S.lowRet = e.target.checked; ls.set("apLowRet", S.lowRet ? 1 : 0); sendCommand(); });
+$("cHaptic").addEventListener("change", e => { S.haptic = e.target.checked; ls.set("apHaptic", S.haptic ? 1 : 0); });
+function seg(id, cb) { document.querySelectorAll(`#${id} button`).forEach(b => b.addEventListener("click", () => { document.querySelectorAll(`#${id} button`).forEach(x => x.classList.toggle("on", x === b)); cb(b.dataset.v); buzz(); })); }
+seg("segLight", v => setLight(v));
+seg("segExpo", v => { S.expo = v === "1"; ls.set("apExpo", v); });
+seg("segPlan", v => { S.planner = v; ls.set("apPlanner", v); sendCommand(); toast("Route planner: " + (v === "astar" ? "A*" : v === "greedy" ? "Greedy" : "Trail")); });
+$("bDemo").addEventListener("click", () => { S.planDemo = true; S.planDemoAt = now(); sendCommand(); toast("Planner demo: the rover plans a route on a test map"); });
+function openPanel(o) { document.body.classList.toggle("panel-open", o); }
+function openTab(t) {
+  document.querySelectorAll("#tabs button").forEach(x => x.classList.toggle("on", x.dataset.t === t));
+  document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x.id === "tab-" + t)); openPanel(true); buzz(); hideHint();
+}
+[["pLink", "link"], ["pBatt", "sens"], ["pGps", "sens"], ["pAi", "cam"]].forEach(([id, t]) => $(id).addEventListener("click", () => openTab(t)));
+$("bMenu").addEventListener("click", () => openPanel(true)); $("bClose").addEventListener("click", () => openPanel(false)); $("scrim").addEventListener("click", () => openPanel(false));
+document.querySelectorAll("#tabs button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll("#tabs button").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("on", t.id === "tab-" + b.dataset.t));
+}));
+$("bConnect").addEventListener("click", () => { const v = $("iRover").value.trim(); if (v) { ls.set("apRoverIp", v); link.fails = 0; connect(true); toast("Connecting to " + v); } });
+$("bFindRover").addEventListener("click", () => findRover(true));
+$("iRover").value = roverAddr();
+const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const standalone = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
+if (standalone) $("bFull").hidden = true;
+$("bFull").addEventListener("click", async () => {
+  const el = document.documentElement;
+  if (document.fullscreenElement || document.webkitFullscreenElement) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+  const req = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (req && !isIOS) {
+    try { await req.call(el, { navigationUI: "hide" }); await screen.orientation?.lock?.("landscape").catch(() => {}); } catch (e) { toast("Full screen not allowed here"); }
+  } else toast("iPhone: tap Share → Add to Home Screen, then open ARROW from the home screen");
+});
+let wakeLock = null;
+async function keepAwake() { try { if ("wakeLock" in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request("screen"); wakeLock.addEventListener("release", () => { wakeLock = null; }); } } catch (e) {} }
+document.addEventListener("pointerdown", keepAwake, { passive: true });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") keepAwake(); else { S.x = S.y = 0; } });
+document.addEventListener("gesturestart", e => e.preventDefault());
+document.addEventListener("touchmove", e => { if (!e.target.closest(".tab")) e.preventDefault(); }, { passive: false });
+const feed = $("feed");
+let camOn = ls.get("apCam", "1") === "1", camView = ls.get("apCamView", "ai"), camOverride = ls.get("apCamIp", "");
+$("cCam").checked = camOn; $("iCam").value = camOverride;
+document.querySelectorAll("#segView button").forEach(b => b.classList.toggle("on", b.dataset.v === camView));
+function camHost() { return (camOverride || server?.cam || server?.ai?.summary?.camera || "").trim(); }
+function aiPort() { return Number(server?.aiPort) || 8101; }
+function setCam(on) { camOn = on; ls.set("apCam", on ? 1 : 0); $("cCam").checked = on; $("bCam").classList.toggle("on", on); startFeed(); }
+function startFeed() {
+  if (!camOn) { feed.style.display = "none"; feed.removeAttribute("src"); renderCamNote(); return; }
+  const host = camHost();
+  if (camView === "ai") { aiKeepalive(); feed.src = `http://${location.hostname}:${aiPort()}/stream?t=${Date.now()}`; }
+  else if (host) feed.src = `http://${host}:81/stream?t=${Date.now()}`;
+  else { renderCamNote("No camera address yet", "Panel → Camera → Find camera"); return; }
+  renderCamNote("Starting camera…", camView === "ai" ? "the laptop AI starts in a few seconds" : host);
+}
+feed.addEventListener("load", () => { feed.style.display = "block"; $("feedNote").hidden = true; });
+feed.addEventListener("error", () => { feed.style.display = "none"; if (camOn) { renderCamNote("Camera not answering", "retrying…"); setTimeout(() => camOn && startFeed(), 3000); } });
+function renderCamNote(title, sub) {
+  const n = $("feedNote");
+  if (camOn && feed.style.display === "block") { n.hidden = true; return; }
+  n.hidden = false; n.innerHTML = `<b>${title || (camOn ? "CAMERA" : "CAMERA OFF")}</b>${sub || (camOn ? "connecting…" : "Tap 📷 to show the rover's camera")}`;
+  $("vCamIp").textContent = camHost() ? "camera at " + camHost() : "looking for the camera…";
+}
+function aiKeepalive() { const h = camHost(); fetch(`/api/ai/keepalive${h ? `?cam=${encodeURIComponent(h)}` : ""}`, { method: "POST", cache: "no-store" }).catch(() => {}); }
+setInterval(() => { if (camOn && camView === "ai") aiKeepalive(); }, 4000);
+$("bCam").addEventListener("click", () => { setCam(!camOn); buzz(); });
+$("cCam").addEventListener("change", e => setCam(e.target.checked));
+seg("segView", v => { camView = v; ls.set("apCamView", v); startFeed(); });
+$("bFindCam").addEventListener("click", async () => { toast("Searching the Wi-Fi for the camera…"); try { const j = await api("/api/find-camera"); toast(j.ip ? "Camera at " + j.ip : "Camera not found"); serverPoll(); } catch (e) { toast("Laptop server not reachable"); } });
+$("iCam").addEventListener("change", e => { camOverride = e.target.value.trim(); ls.set("apCamIp", camOverride); startFeed(); });
+function renderAi() {
+  const sm = server?.ai?.summary;
+  const on = !!sm?.online;
+  $("pAi").hidden = !on; $("tAi").textContent = on ? String(sm.count ?? 0) : "0";
+  $("vAiState").textContent = !server ? "no laptop" : on ? `on · ${sm.fps ?? "?"} fps` : (server.ai?.state || "idle");
+  $("vAiCount").textContent = on ? String(sm.count ?? 0) : "—"; $("vAiSaved").textContent = sm ? String(sm.sightings ?? 0) : "—";
+  const saved = Number(sm?.sightings);
+  if (on && prevAiSaved !== null && saved > prevAiSaved) {
+    toast("Person found — photo + GPS saved"); buzz([80, 60, 80]);
+    if ($("cStopPerson").checked && S.mode === "AUTONOMOUS") setMode("MANUAL");
+  }
+  if (sm) prevAiSaved = Number.isFinite(saved) ? saved : prevAiSaved;
+}
+setSpeed(S.speed); setLight(S.lightMode); $("rLight").value = S.lightPct;
+$("cGuard").checked = S.guard; $("cRtl").checked = S.rtl; $("cLowRet").checked = S.lowRet; $("cHaptic").checked = S.haptic;
+document.querySelectorAll("#segPlan button").forEach(b => b.classList.toggle("on", b.dataset.v === S.planner));
+document.querySelectorAll("#segExpo button").forEach(b => b.classList.toggle("on", (b.dataset.v === "1") === S.expo));
+$("bCam").classList.toggle("on", camOn);
+connect(); startFeed(); render();
+window.__arrowApp = { S, link, get st() { return st; }, get tm() { return tm; } };
+</script>
+</body>
+</html>
